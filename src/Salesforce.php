@@ -106,16 +106,7 @@ class Salesforce extends Plugin
             Cp::class,
             Cp::EVENT_REGISTER_CP_NAV_ITEMS,
             function (RegisterCpNavItemsEvent $event) {
-                $subnav = [
-                    'assignments' => [
-                        'label' => 'Assignments',
-                        'url' => 'salesforce/assignments'
-                    ],
-                    'logs' => [
-                        'label' => 'Logs',
-                        'url' => 'salesforce/logs'
-                    ],
-                ];
+                $subnav = [];
 
                 if (Craft::$app->getUser()->checkPermission(SearchHistoryController::PERMISSION)) {
                     $subnav['search-history'] = [
@@ -124,6 +115,14 @@ class Salesforce extends Plugin
                     ];
                 }
 
+                $subnav['assignments'] = [
+                    'label' => 'Assignments',
+                    'url' => 'salesforce/assignments'
+                ];
+                $subnav['logs'] = [
+                    'label' => 'Logs',
+                    'url' => 'salesforce/logs'
+                ];
                 $subnav['settings'] = [
                     'label' => 'Settings',
                     'url' => 'salesforce/settings'
