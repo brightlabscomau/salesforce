@@ -242,6 +242,15 @@ class AssignmentsController extends Controller
             ]
         ];
 
+        Salesforce::getInstance()->searchHistory->logSearch(
+            $q,
+            $types,
+            $sectors,
+            $countries,
+            (int) $page,
+            (int) $pages->totalCount
+        );
+
         return $this->asJson($response);
     }
 

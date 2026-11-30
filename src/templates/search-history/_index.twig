@@ -1,0 +1,125 @@
+{% extends '_layouts/cp' %}
+{% import '_includes/forms' as forms %}
+
+{% set title = 'Assignment search history' %}
+{% set selectedSubnavItem = 'search-history' %}
+
+{% set dateParams = {
+    from: from|date('Y-m-d'),
+    to: to|date('Y-m-d'),
+} %}
+
+{% set topTermGroups = [
+    { kind: 'keyword', heading: 'Top keywords' },
+    { kind: 'sector', heading: 'Top sectors' },
+    { kind: 'country', heading: 'Top countries' },
+    { kind: 'type', heading: 'Top types' },
+] %}
+
+{% macro filterList(value) %}
+    {{- value ? value|split(';')|join(', ') : '—' -}}
+{% endmacro %}
+
+{% block content %}
+    <form method="get" action="{{ cpUrl('salesforce/search-history') }}" class="flex" style="align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 24px;">
+        {{ forms.dateField({
+            label: 'From',
+            id: 'from',
+            name: 'from',
+            value: from,
+        }) }}
+
+        {{ forms.dateField({
+            label: 'To',
+            id: 'to',
+            name: 'to',
+            value: to,
+        }) }}
+
+        <div class="field">
+            <button type="submit" class="btn submit">Apply</button>
+            <a class="btn" href="{{ cpUrl('salesforce/search-history') }}">Reset</a>
+        </div>
+    </form>
+
+    <p class="light">
+        Showing searches from {{ from|date('short') }} to {{ to|date('short') }}.
+        Searches are kept for {{ retentionDays }} days.
+    </p>
+
+    <h2>{{ total|number }} {{ total == 1 ? 'search' : 'searches' }}</h2>
+
+    <div class="flex" style="align-items: flex-start; gap: 24px; flex-wrap: wrap; margin-bottom: 32px;">
+        {% for group in topTermGroups %}
+            {% set terms = topTerms[group.kind] ?? [] %}
+            <div style="flex: 1 1 220px; min-width: 220px;">
+                <h3>{{ group.heading }}</h3>
+                {% if terms|length %}
+                    <table class="data fullwidth">
+                        <thead>
+                            <tr>
+                                <th scope="col">Value</th>
+                                <th scope="col" class="thin">Searches</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for term in terms %}
+                                <tr>
+                                    <td>{{ term.value }}</td>
+                                    <td class="thin">{{ term.total|number }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% else %}
+                    <p class="light">None in this range.</p>
+                {% endif %}
+            </div>
+        {% endfor %}
+    </div>
+
+    <h2>Searches</h2>
+
+    {% if searches|length %}
+        <div class="tableview">
+            <table class="data fullwidth">
+                <thead>
+                    <tr>
+                        <th scope="col">Date</th>
+                        <th scope="col">Keyword</th>
+                        <th scope="col">Types</th>
+                        <th scope="col">Sectors</th>
+                        <th scope="col">Countries</th>
+                        <th scope="col" class="thin">Results</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for search in searches %}
+                        <tr>
+                            <td class="nowrap">{{ search.dateCreated|datetime('short') }}</td>
+                            <td>{{ search.keyword ?: '—' }}</td>
+                            <td>{{ _self.filterList(search.types) }}</td>
+                            <td>{{ _self.filterList(search.sectors) }}</td>
+                            <td>{{ _self.filterList(search.countries) }}</td>
+                            <td class="thin">{{ search.resultCount|number }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if totalPages > 1 %}
+            <div class="flex" style="align-items: center; gap: 12px; margin-top: 16px;">
+                {% if page > 1 %}
+                    <a class="btn" href="{{ cpUrl('salesforce/search-history', dateParams|merge({ page: page - 1 })) }}">Previous</a>
+                {% endif %}
+                <span class="light">Page {{ page }} of {{ totalPages }}</span>
+                {% if page < totalPages %}
+                    <a class="btn" href="{{ cpUrl('salesforce/search-history', dateParams|merge({ page: page + 1 })) }}">Next</a>
+                {% endif %}
+            </div>
+        {% endif %}
+    {% else %}
+        <p class="zilch">No searches in this date range.</p>
+    {% endif %}
+{% endblock %}
