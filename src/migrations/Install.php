@@ -20,6 +20,7 @@ class Install extends Migration
      */
     public function safeUp(): bool
     {
+        $this->createSearchHistoryTables();
 
         if ($this->db->tableExists($this->table)) {
             return true;
@@ -138,6 +139,9 @@ class Install extends Migration
     public function safeDown(): bool
     {
         // Place uninstallation code here...
+        $searchHistory = new m261201_000000_create_search_history_tables(['db' => $this->db]);
+        $searchHistory->safeDown();
+
         $this->dropAllForeignKeysToTable($this->table);
         $this->dropTableIfExists($this->table);
 
@@ -145,5 +149,15 @@ class Install extends Migration
         $this->dropTableIfExists($this->tableLog);
 
         return true;
+    }
+
+    /**
+     * Creates the assignment search history tables. Kept in their own
+     * migration so existing installs get them on update.
+     */
+    private function createSearchHistoryTables(): void
+    {
+        $searchHistory = new m261201_000000_create_search_history_tables(['db' => $this->db]);
+        $searchHistory->safeUp();
     }
 }

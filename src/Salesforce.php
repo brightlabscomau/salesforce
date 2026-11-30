@@ -9,6 +9,8 @@ use brightlabs\craftsalesforce\fields\Assignments;
 use brightlabs\craftsalesforce\models\Settings;
 use brightlabs\craftsalesforce\services\Assignment as AssignmentService;
 use brightlabs\craftsalesforce\services\Log as LogService;
+use brightlabs\craftsalesforce\services\SearchHistory as SearchHistoryService;
+use brightlabs\craftsalesforce\controllers\SearchHistoryController;
 use brightlabs\craftsalesforce\variables\CraftVariableBehavior;
 use craft\base\Model;
 use craft\base\Plugin;
@@ -17,11 +19,13 @@ use craft\events\DefineFieldLayoutFieldsEvent;
 use craft\events\RegisterComponentTypesEvent;
 use craft\events\RegisterCpNavItemsEvent;
 use craft\events\RegisterUrlRulesEvent;
+use craft\events\RegisterUserPermissionsEvent;
 use craft\helpers\UrlHelper;
 use craft\models\FieldLayout;
 use craft\services\Elements;
 use craft\services\Fields;
 use craft\services\Gc;
+use craft\services\UserPermissions;
 use craft\web\UrlManager;
 use craft\web\twig\variables\Cp;
 use craft\web\twig\variables\CraftVariable;
@@ -37,10 +41,11 @@ use yii\base\Event;
  * @license MIT
  * @property-read AssignmentService $assignment
  * @property-read LogService $log
+ * @property-read SearchHistoryService $searchHistory
  */
 class Salesforce extends Plugin
 {
-    public string $schemaVersion = '1.0.0';
+    public string $schemaVersion = '1.1.0';
     public bool $hasCpSettings = true;
 
     public static function config(): array
@@ -48,7 +53,8 @@ class Salesforce extends Plugin
         return [
             'components' => [
                 'assignment' => AssignmentService::class,
-                'log' => LogService::class
+                'log' => LogService::class,
+                'searchHistory' => SearchHistoryService::class,
             ],
         ];
     }
@@ -100,23 +106,32 @@ class Salesforce extends Plugin
             Cp::class,
             Cp::EVENT_REGISTER_CP_NAV_ITEMS,
             function (RegisterCpNavItemsEvent $event) {
+                $subnav = [];
+
+                if (Craft::$app->getUser()->checkPermission(SearchHistoryController::PERMISSION)) {
+                    $subnav['search-history'] = [
+                        'label' => 'Search history',
+                        'url' => 'salesforce/search-history'
+                    ];
+                }
+
+                $subnav['assignments'] = [
+                    'label' => 'Assignments',
+                    'url' => 'salesforce/assignments'
+                ];
+                $subnav['logs'] = [
+                    'label' => 'Logs',
+                    'url' => 'salesforce/logs'
+                ];
+                $subnav['settings'] = [
+                    'label' => 'Settings',
+                    'url' => 'salesforce/settings'
+                ];
+
                 $event->navItems[] = [
                     'url' => 'salesforce',
                     'label' => 'Salesforce',
-                    'subnav' => [
-                        'assignments' => [
-                            'label' => 'Assignments',
-                            'url' => 'salesforce/assignments'
-                        ],
-                        'logs' => [
-                            'label' => 'Logs',
-                            'url' => 'salesforce/logs'
-                        ],
-                        'settings' => [
-                            'label' => 'Settings',
-                            'url' => 'salesforce/settings'
-                        ]
-                    ]
+                    'subnav' => $subnav
                 ];
             }
         );
@@ -133,6 +148,22 @@ class Salesforce extends Plugin
                 $event->rules['salesforce/test'] = 'salesforce/test';
 
                 $event->rules['salesforce/logs'] = 'salesforce/logs';
+                $event->rules['salesforce/search-history'] = 'salesforce/search-history/index';
+            }
+        );
+
+        Event::on(
+            UserPermissions::class,
+            UserPermissions::EVENT_REGISTER_PERMISSIONS,
+            function (RegisterUserPermissionsEvent $event) {
+                $event->permissions[] = [
+                    'heading' => 'Salesforce',
+                    'permissions' => [
+                        SearchHistoryController::PERMISSION => [
+                            'label' => 'View assignment search history',
+                        ],
+                    ],
+                ];
             }
         );
 
@@ -163,6 +194,9 @@ class Salesforce extends Plugin
                     'salesforce_logs',
                     'id'
                 );
+
+                // Delete assignment searches older than the retention period
+                $this->searchHistory->purgeExpired();
             }
         );
         Event::on(

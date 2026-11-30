@@ -8,8 +8,8 @@
 Craft.BaseElementIndex.defaults.batchSize = 50
 
 Craft.elementIndex = Craft.createElementIndex('{{ elementType|e("js") }}', $('#page-container'), {
-    elementTypeName: '{{ elementInstance.displayName()|e("js") }}',
-    elementTypePluralName: '{{ elementInstance.pluralDisplayName()|e("js") }}',
+    elementTypeName: '{{ (elementDisplayName ?? elementInstance.displayName())|e("js") }}',
+    elementTypePluralName: '{{ (elementPluralDisplayName ?? elementInstance.pluralDisplayName())|e("js") }}',
     context: '{{ context }}',
     storageKey: 'elementindex.{{ elementType|e("js") }}',
     criteria: Craft.defaultIndexCriteria,
